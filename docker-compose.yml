@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # Grobid服务 - PDF解析
+  grobid:
+    image: lfoppiano/grobid:0.8.0
+    container_name: scholar-grobid
+    ports:
+      - "8070:8070"
+    environment:
+      - GROBID_OPTS=-Xmx4g
+    volumes:
+      - grobid_data:/opt/grobid/
+    restart: unless-stopped
+    networks:
+      - scholar-network
+
+  # Elasticsearch服务 - 索引和搜索
+  elasticsearch:
+    image: elasticsearch:8.11.0
+    container_name: scholar-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+    networks:
+      - scholar-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9200"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI后端服务
+  backend:
+    build: ./backend
+    container_name: scholar-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - GROBID_HOST=grobid
+      - GROBID_PORT=8070
+      - ELASTICSEARCH_HOST=elasticsearch
+      - ELASTICSEARCH_PORT=9200
+    volumes:
+      - ./backend:/app
+      - ./data:/workspace/data
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      grobid:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - scholar-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # React前端服务（开发模式）
+  frontend:
+    build: ./frontend
+    container_name: scholar-frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - scholar-network
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+    command: npm run dev
+
+networks:
+  scholar-network:
+    driver: bridge
+
+volumes:
+  grobid_data:
+  es_data:
