@@ -1,0 +1,22 @@
+# Web框架
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+
+# Grobid客户端
+requests==2.31.0
+
+# Elasticsearch客户端
+elasticsearch==8.11.0
+
+# XML处理
+lxml==4.9.3
+beautifulsoup4==4.12.2
+
+# 数据处理
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# 工具库
+python-dotenv==1.0.0
+aiofiles==23.2.1
